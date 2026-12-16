@@ -4,6 +4,8 @@ English | [中文](README.zh-CN.md)
 
 A Stage Manager style strip of live window thumbnails on the left edge of every screen. Windows stay stacked where they are; clicking a card brings that one window to the front.
 
+![Window Strip](docs/screenshot.png)
+
 Requires macOS 14 or later, on Apple silicon or Intel. Turn Apple's Stage Manager off while it runs: Stage Manager hides every window outside the current stage.
 
 ## Install
@@ -47,6 +49,8 @@ Needs Xcode's command line tools and an Apple Development certificate (free with
 `build.sh` signs with `WINDOW_STRIP_IDENTITY` if set, else the certificate the installed copy carries, else the first Apple Development certificate in the keychain. A stable certificate keeps the Accessibility and Screen Recording grants across rebuilds, and the copy in ~/Applications is replaced in place, so a login item keeps working.
 
 Tunables (card sizes, tilt, springs, edge delay) are the `Config` enum at the top of `Sources/main.swift`.
+
+`scripts/screenshot.sh` renders `docs/screenshot.png` from a real strip fed with made-up windows (`scripts/demo.swift`, built with `-D DEMO`); the terminal running it needs Screen Recording.
 
 ### CI and releases
 

@@ -4,6 +4,8 @@
 
 仿台前调度的窗口缩略图条：每块屏幕左边常驻一列实时窗口缩略图。窗口照常叠放在原处，点一张卡片，就把那一个窗口提到最前面。
 
+![Window Strip](docs/screenshot.png)
+
 需要 macOS 14 或更高版本，Apple 芯片和 Intel 芯片都支持。使用时请关掉系统自带的台前调度，因为台前调度会把当前组以外的窗口都收起来。
 
 ## 安装
@@ -47,6 +49,8 @@
 `build.sh` 按这个顺序选签名证书：环境变量 `WINDOW_STRIP_IDENTITY`；已安装那份程序用的证书；钥匙串里第一个 Apple Development 证书。证书不变，辅助功能和录屏权限在重新编译后仍然有效；~/Applications 里的程序原地替换，登录项也继续有效。
 
 可调参数（卡片大小、倾斜、弹簧动画、边缘停留时间）都在 `Sources/main.swift` 开头的 `Config` 里。
+
+`scripts/screenshot.sh` 用一列真实的缩略图条加上虚构的窗口，生成 `docs/screenshot.png`（`scripts/demo.swift`，用 `-D DEMO` 编译）；运行它的终端需要录屏权限。
 
 ### 自动编译和发布
 

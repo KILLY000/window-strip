@@ -365,6 +365,8 @@ final class CardView: NSView {
         }
     }
 
+    func setIcon(_ icon: NSImage) { iconView.image = icon }
+
     func setImage(_ image: CGImage) {
         self.image = image
         imageLayer.contentsGravity = .resizeAspectFill
@@ -902,7 +904,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 }
 
 let app = NSApplication.shared
+#if DEMO
+Demo.start()   // scripts/screenshot.sh: renders the README screenshot from made-up windows
+#else
 let delegate = AppDelegate()
 app.delegate = delegate
+#endif
 app.setActivationPolicy(.accessory)
 app.run()
