@@ -16,13 +16,17 @@ Requires macOS 14 or later and an Apple Development certificate for signing (fre
 
 Tunables (card sizes, tilt, springs, edge delay) are the `Config` enum at the top of `Sources/main.swift`.
 
+## Download
+
+Each release on the GitHub Releases page carries `Window-Strip.zip`, a universal (Apple silicon and Intel) app with an ad-hoc signature. Unzip it, move `Window Strip.app` to Applications, then right-click it and choose Open the first time (macOS blocks unsigned downloads on a plain double-click). Grant Accessibility and Screen Recording as below; an ad-hoc signed app needs the grants again after each update.
+
 ## Build and install
 
 ```sh
-./build.sh   # builds build/Window Strip.app, copies it to ~/Applications and restarts it
+./build.sh   # signs with your certificate via scripts/bundle.sh, copies the app to ~/Applications and restarts it
 ```
 
-GitHub Actions compiles `Sources/main.swift` on macOS for every push and pull request (`.github/workflows/build.yml`).
+GitHub Actions compiles `Sources/main.swift` on macOS for every push and pull request (`.github/workflows/build.yml`). Pushing a tag `vX.Y.Z` builds the universal app with `scripts/bundle.sh` and publishes it as release `vX.Y.Z` (`.github/workflows/release.yml`); running that workflow by hand builds the zip as a run artifact without a release.
 
 The app is signed with `WINDOW_STRIP_IDENTITY` if set, else the certificate the installed copy carries, else the first Apple Development certificate in the keychain, so the Accessibility and Screen Recording grants survive rebuilds. First launch needs both:
 

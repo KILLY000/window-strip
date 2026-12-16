@@ -14,26 +14,8 @@ identity="${WINDOW_STRIP_IDENTITY:-}"
   identity="$(security find-identity -v -p codesigning | awk -F'"' '/Apple Development/ {print $2; exit}')"
 [[ -n "$identity" ]] || { echo "no Apple Development certificate; set WINDOW_STRIP_IDENTITY" >&2; exit 1; }
 
+scripts/bundle.sh "$identity"
 app="build/Window Strip.app"
-rm -rf "$app"
-mkdir -p "$app/Contents/MacOS"
-swiftc -O -swift-version 5 -o "$app/Contents/MacOS/WindowStrip" Sources/main.swift
-cat > "$app/Contents/Info.plist" <<'PLIST'
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-  <key>CFBundleExecutable</key><string>WindowStrip</string>
-  <key>CFBundleIdentifier</key><string>io.github.killy000.window-strip</string>
-  <key>CFBundleName</key><string>Window Strip</string>
-  <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>0.1</string>
-  <key>LSMinimumSystemVersion</key><string>14.0</string>
-  <key>LSUIElement</key><true/>
-</dict>
-</plist>
-PLIST
-codesign --force --sign "$identity" "$app"
 
 pkill -x WindowStrip || true
 mkdir -p ~/Applications
