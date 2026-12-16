@@ -61,19 +61,29 @@ enum Demo {
                                    locations: [0, 0.55, 1])!
         ctx.drawLinearGradient(wallpaper, start: CGPoint(x: 0, y: size.height), end: CGPoint(x: size.width, y: 0), options: [])
         ctx.draw(column, in: CGRect(x: 0, y: 0, width: CGFloat(column.width), height: CGFloat(column.height)))
-        // The window on stage, to the right of the strip.
-        let stage = CGRect(x: 380 * scale, y: 90 * scale, width: 1060 * scale, height: 720 * scale)
-        if let img = mockWindow(CGSize(width: 1600, height: 1100), dark: false, accent: .systemIndigo) {
+        // The windows stay stacked where they are: a few of the carded windows peek out behind the
+        // front one, which is the window on stage.
+        let stack: [(Fake, CGRect)] = [
+            (fakes[3], CGRect(x: 560, y: 470, width: 860, height: 380)),
+            (fakes[2], CGRect(x: 1020, y: 150, width: 440, height: 300)),
+            (fakes[0], CGRect(x: 470, y: 360, width: 780, height: 470)),
+            (Fake(app: "", size: CGSize(width: 1600, height: 1100), dark: false, accent: .systemIndigo),
+             CGRect(x: 380, y: 70, width: 820, height: 560)),
+        ]
+        for (f, r) in stack {
+            let rect = CGRect(x: r.minX * scale, y: r.minY * scale, width: r.width * scale, height: r.height * scale)
+            guard let img = mockWindow(r.size, dark: f.dark, accent: f.accent) else { continue }
+            let path = CGPath(roundedRect: rect, cornerWidth: 12 * scale, cornerHeight: 12 * scale, transform: nil)
             ctx.saveGState()
-            ctx.setShadow(offset: CGSize(width: 0, height: -12 * scale), blur: 40 * scale, color: NSColor(white: 0, alpha: 0.45).cgColor)
-            ctx.addPath(CGPath(roundedRect: stage, cornerWidth: 12 * scale, cornerHeight: 12 * scale, transform: nil))
+            ctx.setShadow(offset: CGSize(width: 0, height: -10 * scale), blur: 36 * scale, color: NSColor(white: 0, alpha: 0.45).cgColor)
+            ctx.addPath(path)
             ctx.setFillColor(.white)
             ctx.fillPath()
             ctx.restoreGState()
             ctx.saveGState()
-            ctx.addPath(CGPath(roundedRect: stage, cornerWidth: 12 * scale, cornerHeight: 12 * scale, transform: nil))
+            ctx.addPath(path)
             ctx.clip()
-            ctx.draw(img, in: stage)
+            ctx.draw(img, in: rect)
             ctx.restoreGState()
         }
         guard let final = ctx.makeImage(),
