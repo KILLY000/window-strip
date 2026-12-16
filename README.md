@@ -1,48 +1,66 @@
-# window-strip
+# Window Strip
+
+English | [中文](README.zh-CN.md)
 
 A Stage Manager style strip of live window thumbnails on the left edge of every screen. Windows stay stacked where they are; clicking a card brings that one window to the front.
 
-Requires macOS 14 or later and an Apple Development certificate for signing (free with an Apple ID in Xcode).
+Requires macOS 14 or later, on Apple silicon or Intel. Turn Apple's Stage Manager off while it runs: Stage Manager hides every window outside the current stage.
 
-## Behaviour
+## Install
 
-- Each screen has its own strip showing the windows on that screen, one card per window (two Chrome profiles are two cards).
-- The frontmost window on the screen is "on stage" and has no card. The window you leave takes the slot of the card you clicked; a window that leaves the stage any other way goes on top.
-- Thumbnails are captured on events only, as eugene-tea/stage-manager does: when a window first gets a card, when a window leaves the stage, when the pointer reaches a card (that card), and when the strip comes into view (uncovered or brought back at the screen edge). Without the Screen Recording grant a card shows the app icon instead.
-- Every window capture lights the menu bar screen-recording indicator; replayd turns it off 10–20 s after the last capture. Every window-capture call lights it (`SLSHWCaptureWindowList`, `SLSCaptureWindowsContentsToRectWithOptions`, `CGWindowListCreateImage`, ScreenCaptureKit), so captures run only on the events above and the indicator shows only around a switch.
-- The strip sits just above the desktop, so normal windows cover it. While a window overlaps the strip area it slides away; resting the pointer on the screen's left edge for 0.13 s brings it back above all windows, cards facing the viewer, until the pointer leaves.
+1. Download `Window-Strip.zip` from the [latest release](https://github.com/KILLY000/window-strip/releases/latest) and unzip it.
+2. Move `Window Strip.app` to Applications.
+3. Right-click it and choose Open the first time. The release build has an ad-hoc signature, so macOS blocks a plain double-click.
+4. Grant the two permissions below.
+
+To start it at login, add it in System Settings → General → Login Items.
+
+### Permissions
+
+| Permission | Where | Used for |
+|------------|-------|----------|
+| Accessibility | System Settings → Privacy & Security → Accessibility | raising the clicked window |
+| Screen Recording | System Settings → Privacy & Security → Screen & System Audio Recording | thumbnails; quit and reopen the app after granting |
+
+Without Screen Recording a card shows the app icon instead of the window. An ad-hoc signed app needs both grants again after each update.
+
+## Usage
+
+- Each screen has its own strip with the windows on that screen, one card per window: two windows of one app (two Chrome profiles, say) are two cards.
+- The frontmost window is "on stage" and has no card. Click a card to bring that window to the front; the window you leave takes the slot of the card you clicked.
 - Hovering a card grows it, makes it solid and shows the window title below it.
-- Menu bar icon (stacked rectangles) has a single item: quit.
+- The strip sits just above the desktop, so normal windows cover it. While a window overlaps the strip it slides away; rest the pointer on the screen's left edge to bring it back above all windows.
+- The menu bar icon (stacked rectangles) has one item: quit.
+
+### Screen-recording indicator
+
+Every window capture lights the menu bar screen-recording indicator, whichever capture call is used, and macOS turns it off 10–20 s after the last capture. Window Strip captures only when a window first gets a card, when a window leaves the stage, when the pointer reaches a card (that card), and when the strip comes into view, so the indicator shows only around a switch.
+
+## Build from source
+
+Needs Xcode's command line tools and an Apple Development certificate (free with an Apple ID in Xcode).
+
+```sh
+./build.sh   # builds with scripts/bundle.sh, copies the app to ~/Applications and restarts it
+```
+
+`build.sh` signs with `WINDOW_STRIP_IDENTITY` if set, else the certificate the installed copy carries, else the first Apple Development certificate in the keychain. A stable certificate keeps the Accessibility and Screen Recording grants across rebuilds, and the copy in ~/Applications is replaced in place, so a login item keeps working.
 
 Tunables (card sizes, tilt, springs, edge delay) are the `Config` enum at the top of `Sources/main.swift`.
 
-## Download
+### CI and releases
 
-Each release on the GitHub Releases page carries `Window-Strip.zip`, a universal (Apple silicon and Intel) app with an ad-hoc signature. Unzip it, move `Window Strip.app` to Applications, then right-click it and choose Open the first time (macOS blocks unsigned downloads on a plain double-click). Grant Accessibility and Screen Recording as below; an ad-hoc signed app needs the grants again after each update.
-
-## Build and install
-
-```sh
-./build.sh   # signs with your certificate via scripts/bundle.sh, copies the app to ~/Applications and restarts it
-```
-
-GitHub Actions compiles `Sources/main.swift` on macOS for every push and pull request (`.github/workflows/build.yml`). Pushing a tag `vX.Y.Z` builds the universal app with `scripts/bundle.sh` and publishes it as release `vX.Y.Z` (`.github/workflows/release.yml`); running that workflow by hand builds the zip as a run artifact without a release.
-
-The app is signed with `WINDOW_STRIP_IDENTITY` if set, else the certificate the installed copy carries, else the first Apple Development certificate in the keychain, so the Accessibility and Screen Recording grants survive rebuilds. First launch needs both:
-
-- Accessibility: System Settings → Privacy & Security → Accessibility → Window Strip on (used to raise windows).
-- Screen Recording: System Settings → Privacy & Security → Screen & System Audio Recording → Window Strip on, then quit and reopen the app (used for thumbnails).
-
-The app is a login item (System Settings → General → Login Items); `build.sh` replaces the app in place, so the login item keeps working after rebuilds.
+- `.github/workflows/build.yml` compiles `Sources/main.swift` on macOS for every push and pull request.
+- `.github/workflows/release.yml` runs on a pushed tag `vX.Y.Z`: it builds the universal app with `scripts/bundle.sh` (ad-hoc signed) and publishes `Window-Strip.zip` as release `vX.Y.Z`. Run by hand, it builds the zip as a run artifact without a release.
 
 ## How it works
 
 | Part | Mechanism |
 |------|-----------|
-| Window list | `CGWindowListCopyWindowInfo`, on-screen layer-0 windows of regular apps, front to back, polled every 0.4 s; Docky's window is excluded, and so is any window Accessibility does not list as a standard window or dialog (Feishu's untitled backdrop window) |
+| Window list | `CGWindowListCopyWindowInfo`, on-screen layer-0 windows of regular apps, front to back, polled every 0.4 s. Dock replacements (Docky) are excluded, and so is any window Accessibility does not list as a standard window or dialog (an Electron app's untitled backdrop window) |
 | Thumbnails | SkyLight `SLSHWCaptureWindowList` (the AltTab approach), falling back to `CGWindowListCreateImage`; both looked up with `dlsym`, one window at a time, downscaled to 640 px |
 | Raising a window | SkyLight `_SLPSSetFrontProcessWithOptions` plus a synthetic key-window event record (the AltTab approach), then `AXRaise`; falls back to plain app activation |
-| Strip window | borderless non-activating `NSPanel` at desktop-icon level + 1, raised to `.floating` while peeking |
+| Strip window | borderless non-activating `NSPanel` at desktop-icon level + 1, raised to `.floating` while brought back at the edge |
 
 Private calls (`_AXUIElementGetWindow`, SkyLight, `CGWindowListCreateImage`) can break after a macOS update; check thumbnails and clicking after each update.
 
@@ -54,9 +72,9 @@ Card geometry, glass and motion use the values [eugene-tea/stage-manager](https:
 - Every window is drawn at the same scale (a full-height window → 161 pt tall card), at least 97 pt tall; 29.5 pt between cards; up to 6 cards on a 1410 pt tall screen.
 - At rest the picture is 78 % opaque over the wallpaper darkened to 78 %; hovered it turns solid and grows 11 % about its centre on a spring that settles in about 400 ms; pressed it eases to 98.7 % in 100 ms.
 - 8 pt corners, 0.5 pt white edge at 18 %, shadow 1 pt blur / 30 % / 1 pt down; 38 pt app icon centred 10.5 pt right of and below the card's bottom-left corner.
-- Cards glide to new slots and the strip slides 286 pt out on critically damped springs (stiffness 289 and 282). The window you leave takes the slot of the card you clicked.
+- Cards glide to new slots and the strip slides 286 pt out on critically damped springs (stiffness 289 and 282).
 - Clicking a card grows its snapshot into the window while it turns flat (spring stiffness 272); the window is raised as the snapshot lands.
-- A strip brought back at the screen edge shows its cards flat, facing the viewer, and turns them back as it slides away.
+- Resting the pointer on the left edge for 0.13 s brings a covered strip back with its cards flat, facing the viewer; they turn back as it slides away.
 
 ## License
 
