@@ -32,7 +32,7 @@
 - 最前面的窗口「在台上」，没有卡片。点一张卡片，它的窗口就到最前面；你离开的那个窗口占住刚点的那张卡的位置。
 - 鼠标停在卡片上，卡片放大、变得不透明，下方显示窗口标题。
 - 缩略图条贴在桌面上方，普通窗口会盖住它。有窗口压到它时它会滑走；鼠标在屏幕最左边停一下，它会浮到所有窗口上面。
-- 菜单栏图标（叠起来的方块）只有一项：退出。
+- 菜单栏图标（三张卡片加两个叠放的窗口）只有一项：退出。
 
 ### 录屏提示
 
@@ -43,14 +43,18 @@
 需要 Xcode 命令行工具和一个 Apple Development 证书（在 Xcode 里用 Apple ID 免费获取）。
 
 ```sh
-./build.sh   # 用 scripts/bundle.sh 打包，复制到 ~/Applications 并重启应用
+./build.sh   # 用 scripts/bundle.sh 打包，复制到 /Applications 并重启应用
 ```
 
-`build.sh` 按这个顺序选签名证书：环境变量 `WINDOW_STRIP_IDENTITY`；已安装那份程序用的证书；钥匙串里第一个 Apple Development 证书。证书不变，辅助功能和录屏权限在重新编译后仍然有效；~/Applications 里的程序原地替换，登录项也继续有效。
+`build.sh` 按这个顺序选签名证书：环境变量 `WINDOW_STRIP_IDENTITY`；已安装那份程序用的证书；钥匙串里第一个 Apple Development 证书。证书不变，辅助功能和录屏权限在重新编译后仍然有效；/Applications 里的程序原地替换，登录项也继续有效。
 
 可调参数（卡片大小、倾斜、弹簧动画、边缘停留时间）都在 `Sources/main.swift` 开头的 `Config` 里。
 
 `scripts/screenshot.sh` 用一列真实的缩略图条加上虚构的窗口，生成 `docs/screenshot.png`（`scripts/demo.swift`，用 `-D DEMO` 编译）；运行它的终端需要录屏权限。
+
+### 图标
+
+`design/icon/icon.py` 画图标：三张斜着的卡片，旁边两个叠放的窗口。它把 SVG 源文件写进 `design/icon/`，加 `--icns` 时再生成 `Resources/AppIcon.icns`（需要 `pip install cairosvg`）。16 和 32 像素用简化版，去掉后面的窗口和标题栏。菜单栏图标是同一个简化版加上后面的窗口，在代码里画成模板图（`Sources/main.swift` 里的 `MenuBarIcon`）。
 
 ### 自动编译和发布
 

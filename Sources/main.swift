@@ -883,6 +883,43 @@ final class Controller {
 
 // MARK: - App
 
+/// Menu bar glyph, 19 × 16 pt template image: three turned cards beside two stacked windows, the
+/// small cut of the app icon. A gap cleared around the front window separates the two windows.
+enum MenuBarIcon {
+    static let image: NSImage = {
+        let img = NSImage(size: NSSize(width: 19, height: 16), flipped: false) { _ in
+            guard let ctx = NSGraphicsContext.current?.cgContext else { return false }
+            NSColor.black.set()
+            for i in 0..<3 {
+                let y = 1.6 + CGFloat(i) * 4.6, w: CGFloat = 4.8, h: CGFloat = 3.6, s: CGFloat = 0.6
+                let p = NSBezierPath()
+                p.move(to: NSPoint(x: 0.5, y: y))
+                p.line(to: NSPoint(x: 0.5 + w, y: y + s))
+                p.line(to: NSPoint(x: 0.5 + w, y: y + h - s))
+                p.line(to: NSPoint(x: 0.5, y: y + h))
+                p.close()
+                p.lineJoinStyle = .round
+                p.lineWidth = 0.9
+                p.fill()
+                p.stroke()
+            }
+            let back = NSRect(x: 9.0, y: 5.8, width: 9.5, height: 9.4)
+            let front = NSRect(x: 6.6, y: 0.6, width: 9.6, height: 9.6)
+            let gap: CGFloat = 1.2
+            NSBezierPath(roundedRect: back, xRadius: 2, yRadius: 2).fill()
+            ctx.saveGState()
+            ctx.setBlendMode(.clear)
+            NSBezierPath(roundedRect: front.insetBy(dx: -gap, dy: -gap), xRadius: 2 + gap, yRadius: 2 + gap).fill()
+            ctx.restoreGState()
+            NSBezierPath(roundedRect: front, xRadius: 2, yRadius: 2).fill()
+            return true
+        }
+        img.isTemplate = true
+        img.accessibilityDescription = "Window Strip"
+        return img
+    }()
+}
+
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let controller = Controller()
     private var statusItem: NSStatusItem?
@@ -893,7 +930,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if !CGPreflightScreenCaptureAccess() { CGRequestScreenCaptureAccess() }
 
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        item.button?.image = NSImage(systemSymbolName: "rectangle.stack", accessibilityDescription: "Window Strip")
+        item.button?.image = MenuBarIcon.image
         let menu = NSMenu()
         menu.addItem(withTitle: "退出 Window Strip", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         item.menu = menu

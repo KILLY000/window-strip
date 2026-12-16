@@ -32,7 +32,7 @@ Without Screen Recording a card shows the app icon instead of the window. An ad-
 - The frontmost window is "on stage" and has no card. Click a card to bring that window to the front; the window you leave takes the slot of the card you clicked.
 - Hovering a card grows it, makes it solid and shows the window title below it.
 - The strip sits just above the desktop, so normal windows cover it. While a window overlaps the strip it slides away; rest the pointer on the screen's left edge to bring it back above all windows.
-- The menu bar icon (stacked rectangles) has one item: quit.
+- The menu bar icon (three cards beside two stacked windows) has one item: quit.
 
 ### Screen-recording indicator
 
@@ -43,14 +43,18 @@ Every window capture lights the menu bar screen-recording indicator, whichever c
 Needs Xcode's command line tools and an Apple Development certificate (free with an Apple ID in Xcode).
 
 ```sh
-./build.sh   # builds with scripts/bundle.sh, copies the app to ~/Applications and restarts it
+./build.sh   # builds with scripts/bundle.sh, copies the app to /Applications and restarts it
 ```
 
-`build.sh` signs with `WINDOW_STRIP_IDENTITY` if set, else the certificate the installed copy carries, else the first Apple Development certificate in the keychain. A stable certificate keeps the Accessibility and Screen Recording grants across rebuilds, and the copy in ~/Applications is replaced in place, so a login item keeps working.
+`build.sh` signs with `WINDOW_STRIP_IDENTITY` if set, else the certificate the installed copy carries, else the first Apple Development certificate in the keychain. A stable certificate keeps the Accessibility and Screen Recording grants across rebuilds, and the copy in /Applications is replaced in place, so a login item keeps working.
 
 Tunables (card sizes, tilt, springs, edge delay) are the `Config` enum at the top of `Sources/main.swift`.
 
 `scripts/screenshot.sh` renders `docs/screenshot.png` from a real strip fed with made-up windows (`scripts/demo.swift`, built with `-D DEMO`); the terminal running it needs Screen Recording.
+
+### Icon
+
+`design/icon/icon.py` draws the icon: three turned cards beside two stacked windows. It writes the SVG masters in `design/icon/` and, with `--icns`, renders `Resources/AppIcon.icns` (needs `pip install cairosvg`). 16 and 32 px use a small cut without the back window and title bar. The menu bar glyph is the same small cut with the back window added, drawn in code as a template image (`MenuBarIcon` in `Sources/main.swift`).
 
 ### CI and releases
 

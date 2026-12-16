@@ -9,7 +9,8 @@ version="${2:-0.1}"
 
 app="build/Window Strip.app"
 rm -rf "$app" build/arch
-mkdir -p "$app/Contents/MacOS" build/arch
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" build/arch
+cp Resources/AppIcon.icns "$app/Contents/Resources/"
 for arch in arm64 x86_64; do
   swiftc -O -swift-version 5 -target "${arch}-apple-macos14.0" -o "build/arch/${arch}" Sources/main.swift
 done
@@ -20,6 +21,7 @@ cat > "$app/Contents/Info.plist" <<PLIST
 <plist version="1.0">
 <dict>
   <key>CFBundleExecutable</key><string>WindowStrip</string>
+  <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundleIdentifier</key><string>io.github.killy000.window-strip</string>
   <key>CFBundleName</key><string>Window Strip</string>
   <key>CFBundlePackageType</key><string>APPL</string>
