@@ -22,6 +22,8 @@ Tunables (card sizes, tilt, springs, edge delay) are the `Config` enum at the to
 ./build.sh   # builds build/Window Strip.app, copies it to ~/Applications and restarts it
 ```
 
+GitHub Actions compiles `Sources/main.swift` on macOS for every push and pull request (`.github/workflows/build.yml`).
+
 The app is signed with `WINDOW_STRIP_IDENTITY` if set, else the certificate the installed copy carries, else the first Apple Development certificate in the keychain, so the Accessibility and Screen Recording grants survive rebuilds. First launch needs both:
 
 - Accessibility: System Settings → Privacy & Security → Accessibility → Window Strip on (used to raise windows).
