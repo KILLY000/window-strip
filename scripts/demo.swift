@@ -9,7 +9,7 @@ enum Demo {
         Fake(app: "/System/Applications/Notes.app", size: CGSize(width: 1500, height: 1000), dark: false, accent: .systemYellow),
         Fake(app: "/System/Applications/Calendar.app", size: CGSize(width: 1400, height: 950), dark: false, accent: .systemRed),
         Fake(app: "/System/Applications/Utilities/Terminal.app", size: CGSize(width: 1000, height: 650), dark: true, accent: .systemGreen),
-        Fake(app: "/Applications/Safari.app", size: CGSize(width: 1700, height: 1150), dark: false, accent: .systemBlue),
+        Fake(app: "/System/Cryptexes/App/System/Applications/Safari.app", size: CGSize(width: 1700, height: 1150), dark: false, accent: .systemBlue),
         Fake(app: "/System/Library/CoreServices/Finder.app", size: CGSize(width: 1100, height: 700), dark: false, accent: .systemBlue),
         Fake(app: "/System/Applications/Music.app", size: CGSize(width: 1300, height: 900), dark: true, accent: .systemPink),
     ]
@@ -64,9 +64,9 @@ enum Demo {
         // The windows stay stacked where they are: a few of the carded windows peek out behind the
         // front one, which is the window on stage.
         let stack: [(Fake, CGRect)] = [
-            (fakes[3], CGRect(x: 560, y: 470, width: 860, height: 380)),
-            (fakes[2], CGRect(x: 1020, y: 150, width: 440, height: 300)),
-            (fakes[0], CGRect(x: 470, y: 360, width: 780, height: 470)),
+            (fakes[3], CGRect(x: 540, y: 440, width: 820, height: 380)),
+            (fakes[2], CGRect(x: 980, y: 140, width: 400, height: 290)),
+            (fakes[0], CGRect(x: 460, y: 330, width: 760, height: 470)),
             (Fake(app: "", size: CGSize(width: 1600, height: 1100), dark: false, accent: .systemIndigo),
              CGRect(x: 380, y: 70, width: 820, height: 560)),
         ]
@@ -86,11 +86,77 @@ enum Demo {
             ctx.draw(img, in: rect)
             ctx.restoreGState()
         }
+        drawDock(ctx, canvas: size, scale: scale)
+        drawMenuBar(ctx, canvas: size, scale: scale)
         guard let final = ctx.makeImage(),
               let png = NSBitmapImageRep(cgImage: final).representation(using: .png, properties: [:]) else { exit(1) }
         try? png.write(to: URL(fileURLWithPath: out))
         print("wrote \(out)")
         exit(0)
+    }
+
+    /// A Dock on the right edge, as a Dock replacement such as Docky shows it.
+    private static func drawDock(_ ctx: CGContext, canvas: CGSize, scale: CGFloat) {
+        let apps = ["/System/Library/CoreServices/Finder.app", "/System/Cryptexes/App/System/Applications/Safari.app",
+                    "/System/Applications/Mail.app", "/System/Applications/Notes.app", "/System/Applications/Calendar.app",
+                    "/System/Applications/Music.app", "/System/Applications/Utilities/Terminal.app",
+                    "/System/Applications/System Settings.app"]
+        let icon: CGFloat = 48, pad: CGFloat = 8
+        let h = CGFloat(apps.count) * (icon + pad) + pad
+        let dock = CGRect(x: canvas.width - (icon + 2 * pad + 8) * scale, y: (canvas.height - 24 * scale - h * scale) / 2,
+                          width: (icon + 2 * pad) * scale, height: h * scale)
+        ctx.saveGState()
+        ctx.setShadow(offset: CGSize(width: 0, height: -4 * scale), blur: 20 * scale, color: NSColor(white: 0, alpha: 0.3).cgColor)
+        ctx.addPath(CGPath(roundedRect: dock, cornerWidth: 18 * scale, cornerHeight: 18 * scale, transform: nil))
+        ctx.setFillColor(NSColor(white: 1, alpha: 0.28).cgColor)
+        ctx.fillPath()
+        ctx.restoreGState()
+        ctx.addPath(CGPath(roundedRect: dock, cornerWidth: 18 * scale, cornerHeight: 18 * scale, transform: nil))
+        ctx.setStrokeColor(NSColor(white: 1, alpha: 0.35).cgColor)
+        ctx.setLineWidth(1 * scale)
+        ctx.strokePath()
+        for (i, app) in apps.enumerated() {
+            let y = dock.maxY - (pad + CGFloat(i) * (icon + pad) + icon) * scale
+            draw(NSWorkspace.shared.icon(forFile: app),
+                 in: CGRect(x: dock.minX + pad * scale, y: y, width: icon * scale, height: icon * scale), ctx: ctx)
+        }
+    }
+
+    /// A translucent menu bar: Apple menu, app menus, a clock.
+    private static func drawMenuBar(_ ctx: CGContext, canvas: CGSize, scale: CGFloat) {
+        let bar = CGRect(x: 0, y: canvas.height - 24 * scale, width: canvas.width, height: 24 * scale)
+        ctx.setFillColor(NSColor(white: 1, alpha: 0.22).cgColor)
+        ctx.fill(bar)
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(cgContext: ctx, flipped: false)
+        if let apple = NSImage(systemSymbolName: "applelogo", accessibilityDescription: nil)?
+            .withSymbolConfiguration(.init(pointSize: 13 * scale, weight: .medium)) {
+            let tinted = NSImage(size: apple.size, flipped: false) { r in
+                apple.draw(in: r)
+                NSColor.white.set()
+                r.fill(using: .sourceAtop)
+                return true
+            }
+            tinted.draw(in: CGRect(x: 16 * scale, y: bar.midY - tinted.size.height / 2, width: tinted.size.width, height: tinted.size.height))
+        }
+        var x = 44 * scale
+        for (i, item) in ["Mail", "File", "Edit", "View", "Mailbox", "Message", "Window", "Help"].enumerated() {
+            let attrs: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 13 * scale, weight: i == 0 ? .bold : .regular),
+                                                        .foregroundColor: NSColor.white]
+            let str = NSAttributedString(string: item, attributes: attrs)
+            str.draw(at: CGPoint(x: x, y: bar.midY - str.size().height / 2))
+            x += str.size().width + 18 * scale
+        }
+        let clock = NSAttributedString(string: "Tue 9:41", attributes: [.font: NSFont.systemFont(ofSize: 13 * scale), .foregroundColor: NSColor.white])
+        clock.draw(at: CGPoint(x: canvas.width - clock.size().width - 16 * scale, y: bar.midY - clock.size().height / 2))
+        NSGraphicsContext.restoreGraphicsState()
+    }
+
+    private static func draw(_ image: NSImage, in rect: CGRect, ctx: CGContext) {
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(cgContext: ctx, flipped: false)
+        image.draw(in: rect)
+        NSGraphicsContext.restoreGraphicsState()
     }
 
     /// A plain window: title bar with traffic lights, a sidebar, and grey lines of "text".
