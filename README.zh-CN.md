@@ -12,7 +12,7 @@
 
 1. 从[最新版本](https://github.com/KILLY000/window-strip/releases/latest)下载 `Window-Strip.zip` 并解压。
 2. 把 `Window Strip.app` 拖进「应用程序」。
-3. 第一次打开时右键点它，选「打开」。发布包是临时签名，直接双击会被 macOS 拦下。
+3. 第一次打开会被 macOS 拦下：先双击一次，再到「系统设置 → 隐私与安全性」里点「仍要打开」（macOS 14 上右键点它选「打开」）。发布包是自签名、未公证的。
 4. 按下表开两个权限。
 
 想开机自动启动，在「系统设置 → 通用 → 登录项」里添加它。
@@ -24,7 +24,7 @@
 | 辅助功能 | 系统设置 → 隐私与安全性 → 辅助功能 | 把点中的窗口提到最前面 |
 | 录屏与系统录音 | 系统设置 → 隐私与安全性 → 录屏与系统录音 | 截取缩略图；开好后退出并重新打开应用 |
 
-没有录屏权限时，卡片显示应用图标，不显示窗口画面。临时签名的版本每次更新后都要重新开这两个权限。
+没有录屏权限时，卡片显示应用图标，不显示窗口画面。发布包用固定证书签名，两个权限授权一次后更新版本会保留；第一个证书签名版需要重新授权一次。
 
 ## 使用
 
@@ -59,7 +59,7 @@
 ### 自动编译和发布
 
 - `.github/workflows/build.yml`：每次推送和每个 PR，都在 macOS 上编译 `Sources/main.swift`。
-- `.github/workflows/release.yml`：推送 `vX.Y.Z` 形式的 tag 时，用 `scripts/bundle.sh` 打出通用版应用（临时签名），以 `Window-Strip.zip` 发布为 `vX.Y.Z` 版本。手动运行时只打包成运行产物，不发布。
+- `.github/workflows/release.yml`：推送 `vX.Y.Z` 形式的 tag 时，用 `scripts/bundle.sh` 打出通用版应用，用 Secrets 里固定自签名证书（`MACOS_CERT_P12_BASE64`、`MACOS_CERT_P12_PASSWORD`）签名，以 `Window-Strip.zip` 发布为 `vX.Y.Z` 版本。手动运行时只打包成运行产物，不发布。
 
 ## 实现方式
 

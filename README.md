@@ -12,7 +12,7 @@ Requires macOS 14 or later, on Apple silicon or Intel. Turn Apple's Stage Manage
 
 1. Download `Window-Strip.zip` from the [latest release](https://github.com/KILLY000/window-strip/releases/latest) and unzip it.
 2. Move `Window Strip.app` to Applications.
-3. Right-click it and choose Open the first time. The release build has an ad-hoc signature, so macOS blocks a plain double-click.
+3. macOS blocks the first launch: try to open it once, then click Open Anyway in System Settings → Privacy & Security (on macOS 14, right-click it and choose Open). The release build is self-signed and not notarized.
 4. Grant the two permissions below.
 
 To start it at login, add it in System Settings → General → Login Items.
@@ -24,7 +24,7 @@ To start it at login, add it in System Settings → General → Login Items.
 | Accessibility | System Settings → Privacy & Security → Accessibility | raising the clicked window |
 | Screen Recording | System Settings → Privacy & Security → Screen & System Audio Recording | thumbnails; quit and reopen the app after granting |
 
-Without Screen Recording a card shows the app icon instead of the window. An ad-hoc signed app needs both grants again after each update.
+Without Screen Recording a card shows the app icon instead of the window. Release builds use a fixed signing certificate, so both grants carry over to later updates; the first certificate-signed release asks for them once more.
 
 ## Usage
 
@@ -59,7 +59,7 @@ Tunables (card sizes, tilt, springs, edge delay) are the `Config` enum at the to
 ### CI and releases
 
 - `.github/workflows/build.yml` compiles `Sources/main.swift` on macOS for every push and pull request.
-- `.github/workflows/release.yml` runs on a pushed tag `vX.Y.Z`: it builds the universal app with `scripts/bundle.sh` (ad-hoc signed) and publishes `Window-Strip.zip` as release `vX.Y.Z`. Run by hand, it builds the zip as a run artifact without a release.
+- `.github/workflows/release.yml` runs on a pushed tag `vX.Y.Z`: it builds the universal app with `scripts/bundle.sh`, signed with the fixed self-signed certificate from the `MACOS_CERT_P12_BASE64` and `MACOS_CERT_P12_PASSWORD` secrets, and publishes `Window-Strip.zip` as release `vX.Y.Z`. Run by hand, it builds the zip as a run artifact without a release.
 
 ## How it works
 

@@ -15,11 +15,45 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7
-      - name: Build universal app (ad-hoc signed)
+      - name: Import signing certificate
+        env:
+          CERT_P12_BASE64: ${{ secrets.MACOS_CERT_P12_BASE64 }}
+          CERT_P12_PASSWORD: ${{ secrets.MACOS_CERT_P12_PASSWORD }}
         run: |
+          set -euo pipefail
+          if [[ -z "$CERT_P12_BASE64" || -z "$CERT_P12_PASSWORD" ]]; then
+            echo "::error::Missing MACOS_CERT_P12_BASE64 / MACOS_CERT_P12_PASSWORD secrets"
+            exit 1
+          fi
+          KEYCHAIN="$RUNNER_TEMP/window-strip-signing.keychain-db"
+          KEYCHAIN_PASSWORD="$(openssl rand -hex 24)"
+          CERT_PATH="$RUNNER_TEMP/window-strip-signing.p12"
+          printf '%s' "$CERT_P12_BASE64" | base64 --decode > "$CERT_PATH"
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security import "$CERT_PATH" -k "$KEYCHAIN" -P "$CERT_P12_PASSWORD" \
+            -T /usr/bin/codesign -T /usr/bin/security
+          security set-key-partition-list -S apple-tool:,apple:,codesign: \
+            -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN" >/dev/null
+          security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | sed 's/"//g')
+          rm -f "$CERT_PATH"
+          security find-identity -p codesigning "$KEYCHAIN"
+          security find-identity -p codesigning "$KEYCHAIN" | grep -q "Window Strip Code Signing"
+      - name: Build universal app (self-signed)
+        env:
+          SIGNING_IDENTITY: "Window Strip Code Signing"
+        run: |
+          set -euo pipefail
           version="${GITHUB_REF_NAME#v}"
           [[ "$GITHUB_REF_TYPE" == tag ]] || version="0.0.0-dev"
-          scripts/bundle.sh - "$version"
+          scripts/bundle.sh "$SIGNING_IDENTITY" "$version"
+          codesign --verify --strict "build/Window Strip.app"
+          codesign -dvv "build/Window Strip.app" > "$RUNNER_TEMP/sig.txt" 2>&1
+          grep -Fq "Authority=$SIGNING_IDENTITY" "$RUNNER_TEMP/sig.txt"
+          codesign -d -r - "build/Window Strip.app" > "$RUNNER_TEMP/dr.txt" 2>&1
+          cat "$RUNNER_TEMP/dr.txt"
+          grep -q 'certificate .* = H"' "$RUNNER_TEMP/dr.txt"
           ditto -c -k --keepParent "build/Window Strip.app" "build/Window-Strip.zip"
       - name: Keep as run artifact
         if: github.ref_type != 'tag'
@@ -32,3 +66,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release create "$GITHUB_REF_NAME" build/Window-Strip.zip --title "$GITHUB_REF_NAME" --generate-notes
+      - name: Remove signing keychain
+        if: always()
+        run: security delete-keychain "$RUNNER_TEMP/window-strip-signing.keychain-db" 2>/dev/null || true
