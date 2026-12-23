@@ -31,7 +31,7 @@ Without Screen Recording a card shows the app icon instead of the window. An ad-
 - Each screen has its own strip with the windows on that screen, one card per window: two windows of one app (two Chrome profiles, say) are two cards.
 - The frontmost window is "on stage" and has no card. Click a card to bring that window to the front; the window you leave takes the slot of the card you clicked.
 - Hovering a card grows it, makes it solid and shows the window title below it.
-- The strip sits just above the desktop, so normal windows cover it. While a window overlaps the strip it slides away; rest the pointer on the screen's left edge to bring it back above all windows.
+- The strip sits just above the desktop, so normal windows cover it. While a window overlaps the strip it slides away; rest the pointer on the screen's left edge to bring it back above all windows. Clicks outside the cards pass through to what is underneath.
 - The menu bar icon (three cards beside two stacked windows) has one item: quit.
 
 ### Screen-recording indicator
@@ -82,7 +82,7 @@ Card geometry, glass and motion use the values [eugene-tea/stage-manager](https:
 - 8 pt corners, 0.5 pt white edge at 18 %, shadow 1 pt blur / 30 % / 1 pt down; 38 pt app icon centred 10.5 pt right of and below the card's bottom-left corner.
 - Cards glide to new slots and the strip slides 286 pt out on critically damped springs (stiffness 289 and 282).
 - Clicking a card grows its snapshot into the window while it turns flat (spring stiffness 272); the window is raised as the snapshot lands.
-- Resting the pointer on the left edge for 0.13 s brings a covered strip back with its cards flat, facing the viewer; they turn back as it slides away.
+- Resting the pointer on the left edge for 0.13 s brings a covered strip back above all windows; it slides away again 0.5 s after the pointer leaves the cards.
 
 ## License
 

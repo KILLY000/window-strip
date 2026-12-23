@@ -380,11 +380,8 @@ final class CardView: NSView {
         return CGPoint(x: (window?.frame.minX ?? 0) + p.x, y: (window?.frame.minY ?? 0) + p.y)
     }
 
-    /// A strip brought back at the screen edge shows its cards flat, facing the viewer.
-    private(set) var facing = false
-
     private func pose(scale: CGFloat) -> CATransform3D {
-        Scene.transform(width: flatSize.width, tilt: facing ? 0 : Config.tilt, eye: eye, scale: scale)
+        Scene.transform(width: flatSize.width, tilt: Config.tilt, eye: eye, scale: scale)
     }
     private var currentScale: CGFloat { pressed ? Config.pressScale : hovering ? Config.hoverScale : 1 }
 
@@ -425,8 +422,33 @@ final class CardView: NSView {
         tracking = t
     }
 
-    override func mouseEntered(with event: NSEvent) { hovering = true; springPose(solid: true); onHover?(info) }
-    override func mouseExited(with event: NSEvent) { hovering = false; springPose(solid: false) }
+    /// Only the card's picture, title and icon take clicks; the padding around them lets clicks through.
+    private func clickable(_ p: NSPoint) -> Bool {
+        let grown = bounds.insetBy(dx: Config.cardPadding - 12, dy: Config.cardPadding - 12)
+        return grown.contains(p) || iconView.frame.contains(p) || titleField.frame.contains(p)
+    }
+
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        guard clickable(convert(point, from: superview)) else { return nil }
+        return super.hitTest(point)
+    }
+
+    /// Whether a global screen point lies on the card's picture, title or icon.
+    func takesClick(atScreen point: CGPoint) -> Bool {
+        guard let window else { return false }
+        return clickable(convert(window.convertPoint(fromScreen: point), from: nil))
+    }
+
+    /// Hover state driven by the strip, which knows when the pointer is over a card.
+    func setHovered(_ on: Bool) {
+        guard on != hovering else { return }
+        hovering = on
+        springPose(solid: on)
+        if on { onHover?(info) }
+    }
+
+    override func mouseEntered(with event: NSEvent) { setHovered(true) }
+    override func mouseExited(with event: NSEvent) { setHovered(false) }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override func mouseDown(with event: NSEvent) { pressed = true; animatePose(Config.pressDuration, solid: true) }
     override func mouseUp(with event: NSEvent) {
@@ -471,20 +493,6 @@ final class CardView: NSView {
             ctx.duration = 0.2
             titleField.animator().alphaValue = hovering ? 1 : 0
         }
-    }
-
-    /// Turns the card to face the viewer or back, on the strip's slide spring.
-    func setFacing(_ on: Bool) {
-        guard on != facing else { return }
-        facing = on
-        let from = holder.presentation()?.transform ?? holder.transform
-        let to = pose(scale: currentScale)
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        holder.transform = to
-        CATransaction.commit()
-        holder.add(Scene.springAnimation("transform", from: NSValue(caTransform3D: from), to: NSValue(caTransform3D: to),
-                                         stiffness: Config.slideStiffness, damping: Config.slideDamping), forKey: "facing")
     }
 
     /// Hides the card while its window flies out of it.
@@ -533,7 +541,6 @@ enum Flight {
         let origin = screen.frame.origin
         let startAnchor = card.globalAnchor
         let startSize = card.flatSize
-        let startTilt = card.facing ? 0 : Config.tilt
         let endAnchor = CGPoint(x: window.minX, y: window.midY)
         let start = Date()
 
@@ -546,7 +553,7 @@ enum Flight {
             CATransaction.setDisableActions(true)
             plane.bounds = CGRect(origin: .zero, size: size)
             plane.position = CGPoint(x: anchor.x - origin.x, y: anchor.y - origin.y)
-            plane.transform = Scene.transform(width: size.width, tilt: startTilt * (1 - p),
+            plane.transform = Scene.transform(width: size.width, tilt: Config.tilt * (1 - p),
                                               eye: Scene.eye(from: anchor, on: screen))
             plane.opacity = Float(Config.hoverWindowOpacity)
             CATransaction.commit()
@@ -567,6 +574,19 @@ enum Flight {
 }
 
 // MARK: - Strip (one per screen)
+
+/// Panel content that lets clicks outside the cards pass through to the windows below.
+final class StripContentView: NSView {
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        guard let hit = super.hitTest(point) else { return nil }
+        var v: NSView? = hit
+        while let cur = v {
+            if cur is CardView { return hit }
+            v = cur.superview
+        }
+        return nil
+    }
+}
 
 final class Strip {
     enum Mode { case shown, hidden, peek }
@@ -601,11 +621,12 @@ final class Strip {
         panel.backgroundColor = .clear
         panel.hasShadow = false
         panel.level = Strip.baseLevel
+        panel.ignoresMouseEvents = true
         panel.hidesOnDeactivate = false
         panel.isReleasedWhenClosed = false
         panel.becomesKeyOnlyIfNeeded = true
         panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
-        let root = NSView(frame: CGRect(origin: .zero, size: frame.size))
+        let root = StripContentView(frame: CGRect(origin: .zero, size: frame.size))
         root.wantsLayer = true
         container.frame = root.bounds
         container.wantsLayer = true
@@ -621,6 +642,15 @@ final class Strip {
     }
 
     var isShowing: Bool { mode != .hidden }
+
+    /// Screen area covered by the visible cards; the edge peek stays while the pointer is inside it.
+    private var cardsRect: CGRect {
+        var rect = CGRect.null
+        for card in cards.values where card.alphaValue > 0 {
+            rect = rect.union(panel.convertToScreen(container.convert(card.frame, to: nil)))
+        }
+        return rect
+    }
 
     func card(for id: CGWindowID) -> CardView? { cards[id] }
 
@@ -688,7 +718,6 @@ final class Strip {
                 card.alphaValue = 0
                 container.addSubview(card)
                 card.needsLayout = true
-                if mode == .peek { card.setFacing(true) }
                 cards[w.id] = card
                 NSAnimationContext.runAnimationGroup { ctx in
                     ctx.duration = Config.fadeDuration
@@ -697,6 +726,7 @@ final class Strip {
             }
         }
         shownIDs = chosen.map { $0.0.id }
+        syncMouse()
     }
 
     /// Moves a card to its new slot on Stage Manager's glide spring.
@@ -713,11 +743,23 @@ final class Strip {
         for (id, card) in cards { if let img = images[id], img !== card.image { card.setImage(img) } }
     }
 
+    /// The panel takes mouse events only over a card; everywhere else clicks reach the windows below.
+    func syncMouse(_ mouse: CGPoint = NSEvent.mouseLocation) {
+        let hit: CardView? = mode == .hidden ? nil : cards.values.first {
+            $0.alphaValue > 0 && $0.takesClick(atScreen: mouse)
+        }
+        panel.ignoresMouseEvents = mode == .hidden || hit == nil
+        for card in cards.values { card.setHovered(card === hit) }
+    }
+
     func tick(mouse: CGPoint, overlapping: Bool) {
         let now = Date()
+        defer { syncMouse(mouse) }
         switch mode {
         case .peek:
-            if panel.frame.insetBy(dx: -6, dy: 0).contains(mouse) {
+            let f = screen.frame
+            let onEdge = mouse.y >= f.minY && mouse.y < f.maxY && mouse.x >= f.minX && mouse.x <= f.minX + Config.edgeWidth
+            if onEdge || cardsRect.insetBy(dx: -6, dy: -6).contains(mouse) {
                 outsideSince = nil
             } else if let s = outsideSince {
                 if now.timeIntervalSince(s) >= Config.peekLinger { set(overlapping ? .hidden : .shown) }
@@ -748,10 +790,9 @@ final class Strip {
         edgeSince = nil
         outsideSince = nil
         panel.level = m == .peek ? .floating : Strip.baseLevel
-        panel.ignoresMouseEvents = m == .hidden
         if m != .hidden { onAppear?(self) }
         if m == .peek { panel.orderFrontRegardless() }
-        for card in cards.values { card.setFacing(m == .peek) }
+        defer { syncMouse() }
         guard let layer = container.layer else { return }
         let from = layer.presentation()?.position ?? layer.position
         container.setFrameOrigin(CGPoint(x: m == .hidden ? -Config.slideDistance : 0, y: 0))
@@ -772,6 +813,7 @@ final class Controller {
     private var tickCount = 0
     private var capturing = false
     private var pending: [CGWindowID] = []
+    private var mouseMonitors: [Any] = []
     private var frontByStrip: [ObjectIdentifier: CGWindowID] = [:]
     private let captureQueue = DispatchQueue(label: "window-strip.capture", qos: .utility)
 
@@ -782,8 +824,18 @@ final class Controller {
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.activeSpaceDidChangeNotification,
                                                           object: nil, queue: .main) { [weak self] _ in self?.refreshList() }
         Timer.scheduledTimer(withTimeInterval: Config.tickInterval, repeats: true) { [weak self] _ in self?.tick() }
+        let events: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseDragged, .rightMouseDragged]
+        if let m = NSEvent.addLocalMonitorForEvents(matching: events, handler: { [weak self] event in
+            self?.syncMouse()
+            return event
+        }) { mouseMonitors.append(m) }
+        if let g = NSEvent.addGlobalMonitorForEvents(matching: events, handler: { [weak self] _ in
+            DispatchQueue.main.async { self?.syncMouse() }
+        }) { mouseMonitors.append(g) }
         refreshList()
     }
+
+    private func syncMouse() { strips.forEach { $0.syncMouse() } }
 
     private func rebuildStrips() {
         strips.forEach { $0.close() }
