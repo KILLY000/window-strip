@@ -52,10 +52,6 @@ Tunables (card sizes, tilt, springs, edge delay) are the `Config` enum at the to
 
 `scripts/screenshot.sh` renders `docs/screenshot.png` from a real strip fed with made-up windows (`scripts/demo.swift`, built with `-D DEMO`); the terminal running it needs Screen Recording.
 
-### Icon
-
-`design/icon/icon.py` draws the icon: three turned cards beside two stacked windows. It writes the SVG masters in `design/icon/` and, with `--icns`, renders `Resources/AppIcon.icns` (needs `pip install cairosvg`). 16 and 32 px use a small cut without the back window and title bar. The menu bar glyph is the same small cut with the back window added, drawn in code as a template image (`MenuBarIcon` in `Sources/main.swift`).
-
 ### CI and releases
 
 - `.github/workflows/build.yml` compiles `Sources/main.swift` on macOS for every push and pull request.
@@ -69,6 +65,7 @@ Tunables (card sizes, tilt, springs, edge delay) are the `Config` enum at the to
 | Thumbnails | SkyLight `SLSHWCaptureWindowList` (the AltTab approach), falling back to `CGWindowListCreateImage`; both looked up with `dlsym`, one window at a time, downscaled to 640 px |
 | Raising a window | SkyLight `_SLPSSetFrontProcessWithOptions` plus a synthetic key-window event record (the AltTab approach), then `AXRaise`; falls back to plain app activation |
 | Strip window | borderless non-activating `NSPanel` at desktop-icon level + 1, raised to `.floating` while brought back at the edge |
+| Menu bar icon | template image drawn in code from the small three-card mark (`MenuBarIcon` in `Sources/main.swift`) |
 
 Private calls (`_AXUIElementGetWindow`, SkyLight, `CGWindowListCreateImage`) can break after a macOS update; check thumbnails and clicking after each update.
 

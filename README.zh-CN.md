@@ -52,10 +52,6 @@
 
 `scripts/screenshot.sh` 用一列真实的缩略图条加上虚构的窗口，生成 `docs/screenshot.png`（`scripts/demo.swift`，用 `-D DEMO` 编译）；运行它的终端需要录屏权限。
 
-### 图标
-
-`design/icon/icon.py` 画图标：三张斜着的卡片，旁边两个叠放的窗口。它把 SVG 源文件写进 `design/icon/`，加 `--icns` 时再生成 `Resources/AppIcon.icns`（需要 `pip install cairosvg`）。16 和 32 像素用简化版，去掉后面的窗口和标题栏。菜单栏图标是同一个简化版加上后面的窗口，在代码里画成模板图（`Sources/main.swift` 里的 `MenuBarIcon`）。
-
 ### 自动编译和发布
 
 - `.github/workflows/build.yml`：每次推送和每个 PR，都在 macOS 上编译 `Sources/main.swift`。
@@ -69,6 +65,7 @@
 | 缩略图 | SkyLight 的 `SLSHWCaptureWindowList`（AltTab 的做法），失败时退回 `CGWindowListCreateImage`；两者都用 `dlsym` 取得，一次截一个窗口，缩到 640 像素宽 |
 | 提前窗口 | SkyLight 的 `_SLPSSetFrontProcessWithOptions`，加一条合成的「设为主窗口」事件（AltTab 的做法），再调 `AXRaise`；都不行时退回普通的激活应用 |
 | 缩略图条窗口 | 无边框、不抢焦点的 `NSPanel`，层级在桌面图标之上一层；从屏幕边缘叫出时升到 `.floating` |
+| 菜单栏图标 | 在代码里用三张卡片的简化标记画成模板图（`Sources/main.swift` 里的 `MenuBarIcon`） |
 
 私有接口（`_AXUIElementGetWindow`、SkyLight、`CGWindowListCreateImage`）在 macOS 更新后可能失效，每次系统更新后检查一下缩略图和点击切换。
 
