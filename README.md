@@ -79,7 +79,7 @@ Card geometry, glass and motion use the values [eugene-tea/stage-manager](https:
 - 8 pt corners, 0.5 pt white edge at 18 %, shadow 1 pt blur / 30 % / 1 pt down; 38 pt app icon centred 10.5 pt right of and below the card's bottom-left corner.
 - Cards glide to new slots and the strip slides 286 pt out on critically damped springs (stiffness 289 and 282).
 - Clicking a card grows its snapshot into the window while it turns flat (spring stiffness 272); the window is raised as the snapshot lands.
-- Resting the pointer on the left edge for 0.13 s brings a covered strip back above all windows; it slides away again 0.5 s after the pointer leaves the cards.
+- Resting the pointer on the left edge for 0.13 s brings a covered strip back above all windows with its cards flat, facing the viewer; they turn back as it slides away. The strip slides away again 0.5 s after the pointer leaves the cards.
 
 ## License
 

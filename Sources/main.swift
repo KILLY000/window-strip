@@ -380,8 +380,11 @@ final class CardView: NSView {
         return CGPoint(x: (window?.frame.minX ?? 0) + p.x, y: (window?.frame.minY ?? 0) + p.y)
     }
 
+    /// A strip brought back at the screen edge shows its cards flat, facing the viewer.
+    private(set) var facing = false
+
     private func pose(scale: CGFloat) -> CATransform3D {
-        Scene.transform(width: flatSize.width, tilt: Config.tilt, eye: eye, scale: scale)
+        Scene.transform(width: flatSize.width, tilt: facing ? 0 : Config.tilt, eye: eye, scale: scale)
     }
     private var currentScale: CGFloat { pressed ? Config.pressScale : hovering ? Config.hoverScale : 1 }
 
@@ -422,9 +425,19 @@ final class CardView: NSView {
         tracking = t
     }
 
+    /// The card's picture in its own coordinates: full width when facing the viewer, foreshortened when tilted.
+    private var pictureRect: CGRect {
+        let r = bounds.insetBy(dx: Config.cardPadding, dy: Config.cardPadding)
+        let width = facing ? flatSize.width : flatSize.width * cos(Config.tilt)
+        return CGRect(x: r.minX, y: r.minY, width: width, height: r.height)
+    }
+
+    /// The card's picture in the strip container's coordinates.
+    var pictureFrame: CGRect { convert(pictureRect, to: superview) }
+
     /// Only the card's picture, title and icon take clicks; the padding around them lets clicks through.
     private func clickable(_ p: NSPoint) -> Bool {
-        let grown = bounds.insetBy(dx: Config.cardPadding - 12, dy: Config.cardPadding - 12)
+        let grown = pictureRect.insetBy(dx: -12, dy: -12)
         return grown.contains(p) || iconView.frame.contains(p) || titleField.frame.contains(p)
     }
 
@@ -495,6 +508,20 @@ final class CardView: NSView {
         }
     }
 
+    /// Turns the card to face the viewer or back, on the strip's slide spring.
+    func setFacing(_ on: Bool) {
+        guard on != facing else { return }
+        facing = on
+        let from = holder.presentation()?.transform ?? holder.transform
+        let to = pose(scale: currentScale)
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        holder.transform = to
+        CATransaction.commit()
+        holder.add(Scene.springAnimation("transform", from: NSValue(caTransform3D: from), to: NSValue(caTransform3D: to),
+                                         stiffness: Config.slideStiffness, damping: Config.slideDamping), forKey: "facing")
+    }
+
     /// Hides the card while its window flies out of it.
     func vanish() {
         alphaValue = 0
@@ -541,6 +568,7 @@ enum Flight {
         let origin = screen.frame.origin
         let startAnchor = card.globalAnchor
         let startSize = card.flatSize
+        let startTilt = card.facing ? 0 : Config.tilt
         let endAnchor = CGPoint(x: window.minX, y: window.midY)
         let start = Date()
 
@@ -553,7 +581,7 @@ enum Flight {
             CATransaction.setDisableActions(true)
             plane.bounds = CGRect(origin: .zero, size: size)
             plane.position = CGPoint(x: anchor.x - origin.x, y: anchor.y - origin.y)
-            plane.transform = Scene.transform(width: size.width, tilt: Config.tilt * (1 - p),
+            plane.transform = Scene.transform(width: size.width, tilt: startTilt * (1 - p),
                                               eye: Scene.eye(from: anchor, on: screen))
             plane.opacity = Float(Config.hoverWindowOpacity)
             CATransaction.commit()
@@ -647,7 +675,7 @@ final class Strip {
     private var cardsRect: CGRect {
         var rect = CGRect.null
         for card in cards.values where card.alphaValue > 0 {
-            rect = rect.union(panel.convertToScreen(container.convert(card.frame, to: nil)))
+            rect = rect.union(panel.convertToScreen(container.convert(card.pictureFrame, to: nil)))
         }
         return rect
     }
@@ -718,6 +746,7 @@ final class Strip {
                 card.alphaValue = 0
                 container.addSubview(card)
                 card.needsLayout = true
+                if mode == .peek { card.setFacing(true) }
                 cards[w.id] = card
                 NSAnimationContext.runAnimationGroup { ctx in
                     ctx.duration = Config.fadeDuration
@@ -792,6 +821,7 @@ final class Strip {
         panel.level = m == .peek ? .floating : Strip.baseLevel
         if m != .hidden { onAppear?(self) }
         if m == .peek { panel.orderFrontRegardless() }
+        for card in cards.values { card.setFacing(m == .peek) }
         defer { syncMouse() }
         guard let layer = container.layer else { return }
         let from = layer.presentation()?.position ?? layer.position
