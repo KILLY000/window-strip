@@ -32,7 +32,7 @@ Without Screen Recording a card shows the app icon instead of the window. Releas
 - The frontmost window is "on stage" and has no card. Click a card to bring that window to the front; the window you leave takes the slot of the card you clicked.
 - Hovering a card grows it, makes it solid and shows the window title below it.
 - The strip sits just above the desktop, so normal windows cover it. While a window overlaps the strip it slides away; rest the pointer on the screen's left edge to bring it back above all windows. Clicks outside the cards pass through to what is underneath.
-- The menu bar icon (three cards beside two stacked windows) has one item: quit.
+- The menu bar icon (three cards beside two stacked windows) opens a menu with the app title “Window Strip” as a section header, a check item, “Window Switch Animation” (「窗口切换动画」), on by default, and “Quit Window Strip”. The check mark refreshes from the stored preference each time the menu opens. Unchecked, clicking a card raises that window at once and updates the strip without the snapshot flight or its landing fade, the way a Dock click switches apps. Menu text follows the system's preferred language: Simplified Chinese when the first preferred language starts with `zh`, English otherwise; the app has no language setting of its own.
 
 ### Screen-recording indicator
 
@@ -66,6 +66,7 @@ Tunables (card sizes, tilt, springs, edge delay) are the `Config` enum at the to
 | Raising a window | SkyLight `_SLPSSetFrontProcessWithOptions` plus a synthetic key-window event record (the AltTab approach), then `AXRaise`; falls back to plain app activation |
 | Strip window | borderless non-activating `NSPanel` at desktop-icon level + 1, raised to `.floating` while brought back at the edge |
 | Menu bar icon | template image drawn in code from the small three-card mark (`MenuBarIcon` in `Sources/main.swift`) |
+| Menu and text | A native status-item `NSMenu`: the app title as a macOS 14 section header, a check item whose state refreshes in `menuWillOpen`, a separator and Quit. Text comes from `L10n` in `Sources/main.swift`, which uses Simplified Chinese when the first preferred system language starts with `zh` and English otherwise |
 
 Private calls (`_AXUIElementGetWindow`, SkyLight, `CGWindowListCreateImage`) can break after a macOS update; check thumbnails and clicking after each update.
 
@@ -73,13 +74,13 @@ Private calls (`_AXUIElementGetWindow`, SkyLight, `CGWindowListCreateImage`) can
 
 Card geometry, glass and motion use the values [eugene-tea/stage-manager](https://github.com/eugene-tea/stage-manager) v1.10.2 (MIT) measured on Apple's Stage Manager at 2560 × 1440 pt; they are the `Config` constants at the top of `Sources/main.swift`.
 
-- One 3D scene per screen: cards turn back 47.9° around their left edge (15 pt from the screen edge), seen from an eye 2260 pt away at the cards' left line and the screen's vertical middle.
+- One 3D scene per screen: cards turn back around their left edge, seen from an eye at the cards' left line and the display's vertical middle; the turn and eye distance follow the screen's visible width.
 - Every window is drawn at the same scale (a full-height window → 161 pt tall card), at least 97 pt tall; 29.5 pt between cards; up to 6 cards on a 1410 pt tall screen.
-- At rest the picture is 78 % opaque over the wallpaper darkened to 78 %; hovered it turns solid and grows 11 % about its centre on a spring that settles in about 400 ms; pressed it eases to 98.7 % in 100 ms.
-- 8 pt corners, 0.5 pt white edge at 18 %, shadow 1 pt blur / 30 % / 1 pt down; 38 pt app icon centred 10.5 pt right of and below the card's bottom-left corner.
+- At rest the picture is 78 % opaque over the wallpaper darkened to 78 %; hovered it turns solid and grows 11 % about its centre on a spring that settles in about 400 ms; pressed it eases to 98.7 % in 100 ms. While a window covers the strip every picture is solid, easing to and from the glass over 300 ms.
+- Rounded corners with a thin white edge and a soft shadow; the app icon sits at the card's bottom-left corner.
 - Cards glide to new slots and the strip slides 286 pt out on critically damped springs (stiffness 289 and 282).
-- Clicking a card grows its snapshot into the window while it turns flat (spring stiffness 272); the window is raised as the snapshot lands.
-- Resting the pointer on the left edge for 0.13 s brings a covered strip back above all windows with its cards flat, facing the viewer; they turn back as it slides away. The strip slides away again 0.5 s after the pointer leaves the cards.
+- Clicking a card grows its snapshot into the window along the measured path (spring stiffness 289, damping 34): seen from an eye in front of the display's middle 1.17 display widths away, its size, turn, height and corner on the spring and its sideways place ahead of it; the flight starts on the card's thumbnail and takes the window's full-resolution snapshot as soon as it is captured, the window is raised when the snapshot is within 1 pt, and the snapshot stays 20 ms then fades out over 80 ms once the window server lists the window in front. A left click on the flying snapshot raises the window at once and is swallowed there; a click anywhere else ends the flight and goes through. The “Window Switch Animation” menu item turns this flight off: clicking a card then raises the window at once, with no snapshot, click-on-snapshot landing or landing fade.
+- Resting the pointer on the left edge for 0.13 s (checked every 0.03 s; a move of more than 0.5 pt starts the rest again) brings a covered strip back above all windows with its cards flat at once while still off the screen, sliding in flat; hiding turns them back along the measured pose. The strip slides away again 0.5 s after the pointer leaves the cards.
 
 ## License
 
